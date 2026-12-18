@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estuche Majestics · Seguro doble en 3D</title>
+<meta name="claude:search" content="Modelo 3D interactivo del estuche de cigarros Majestics, modelo 12 (185 × 167 × 66 mm), con seguro doble. Se pulsan los tacos 10 y 20 de las esquinas del canto de extracción, los pasadores de latón se retiran y el cajetín de cedro se desliza fuera de la funda; con un solo taco no sale. Se puede girar la caja y ver el mecanismo en rayos X.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --gold:#d4af37; --gold-l:#f2d98a; --ink:#f2ead9; --muted:#a89c84; --bg:#0a0807; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--ink); font-family:Montserrat, Arial, sans-serif; }
+  canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .head { position:fixed; top:18px; left:22px; right:22px; pointer-events:none; }
+  .eyebrow { font:500 10px Montserrat, sans-serif; letter-spacing:.32em; text-transform:uppercase; color:var(--gold); }
+  h1 { font:700 22px/1.2 Cinzel, Georgia, serif; letter-spacing:.08em; color:var(--gold-l); margin-top:6px; }
+  .sub { font-size:12px; color:var(--muted); margin-top:6px; max-width:440px; line-height:1.5; }
+  .panel { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); width:min(620px, calc(100% - 24px)); background:rgba(16,12,10,.86); border:1px solid rgba(212,175,55,.28); padding:14px 16px 12px; backdrop-filter:blur(6px); }
+  .status { text-align:center; font-size:14px; color:var(--gold-l); min-height:22px; letter-spacing:.02em; }
+  .row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+  button { font:600 12px Montserrat, sans-serif; letter-spacing:.16em; text-transform:uppercase; cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  .taco { color:var(--gold-l); background:linear-gradient(135deg, rgba(212,175,55,.14), rgba(138,105,20,.26)); border:1px solid var(--gold); padding:14px 22px; min-width:150px; transition:transform .12s ease, box-shadow .2s ease, background .2s ease; }
+  .taco[aria-pressed="true"] { transform:translateY(2px); background:linear-gradient(135deg, rgba(212,175,55,.42), rgba(138,105,20,.55)); box-shadow:0 0 22px rgba(212,175,55,.45) inset; color:#fff6d8; }
+  .small { color:var(--muted); background:none; border:1px solid rgba(168,156,132,.38); padding:9px 14px; font-size:10.5px; }
+  .small[aria-pressed="true"] { color:var(--gold-l); border-color:var(--gold); }
+  button:focus-visible { outline:2px solid var(--gold-l); outline-offset:3px; }
+  .legend { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin-top:10px; font-size:10.5px; color:var(--muted); letter-spacing:.06em; }
+  .legend i { display:inline-block; width:10px; height:10px; margin-right:6px; vertical-align:-1px; }
+  .hint { position:fixed; right:22px; top:22px; font-size:10.5px; color:var(--muted); letter-spacing:.08em; text-align:right; pointer-events:none; }
+  .err { position:fixed; inset:0; display:none; place-items:center; text-align:center; padding:30px; color:var(--muted); }
+  @media (max-width:640px) { h1 { font-size:18px; } .sub, .hint { display:none; } .taco { min-width:130px; padding:13px 16px; } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Estuche Majestics en 3D"></canvas>
+
+<div class="head">
+  <div class="eyebrow">Estuche Majestics · Caja 3 · Modelo 12</div>
+  <h1>Seguro doble</h1>
+  <p class="sub">Funda 185 × 167 × 66 mm. Pulsa los tacos 10 y 20: cada pasador de latón se retira. El cajetín solo sale cuando los dos están libres.</p>
+</div>
+<div class="hint">Arrastra para girar · rueda o pellizco para acercar<br>Toca los tacos en la caja o usa los botones</div>
+
+<div class="panel">
+  <div class="status" id="status" aria-live="polite">Cerrado. Los dos pasadores trabados.</div>
+  <div class="row">
+    <button class="taco" id="btn10" type="button" aria-pressed="false">Taco 10</button>
+    <button class="taco" id="btn20" type="button" aria-pressed="false">Taco 20</button>
+  </div>
+  <div class="row">
+    <button class="small" id="both" type="button">Presionar los dos</button>
+    <button class="small" id="xray" type="button" aria-pressed="true">Rayos X</button>
+    <button class="small" id="view" type="button">Vista del frente</button>
+    <button class="small" id="reset" type="button">Soltar todo</button>
+  </div>
+  <div class="legend">
+    <span><i style="background:#d9b25a"></i>pasador latón O3 × 12</span>
+    <span><i style="background:#4a2c17"></i>tacos 10 y 20</span>
+    <span><i style="background:#e7cfa4"></i>cajetín cedro</span>
+    <span><i style="background:#c9a227;opacity:.6"></i>resorte</span>
+  </div>
+</div>
+<div class="err" id="err">No se pudo cargar el visor 3D en este navegador.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+try {
+// ---------- medidas (mm) ----------
+const F = { L:185, H:66, W:167, wall:7 };          // funda modelo 12
+const C = { L:164, H:50, W:150, t:4 };             // cajetín
+const TACO = { x:16, y:18, z:18 };                 // taco 18 × 18 × 16
+const PIN = { r:1.5, len:12, hook:4.5 };           // pasador O3 × 12, entra 4,5 mm
+const PRESS_SHOW = 4;                              // carrera real 1,6 mm, se muestra ampliada
+const OPEN_TRAVEL = 132;                           // recorrido visible del cajetín
+const FRONT = F.L / 2;                             // canto de extracción en +X
+
+// ---------- escena ----------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0807);
+scene.fog = new THREE.Fog(0x0a0807, 700, 1400);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 1, 3000);
+const HOME = new THREE.Vector3(330, 210, 300);
+camera.position.copy(HOME);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(40, -6, 0);
+controls.enableDamping = true;
+controls.minDistance = 60;
+controls.maxDistance = 900;
+controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x1a120c, 0.55));
+const key = new THREE.DirectionalLight(0xffeedd, 2.1);
+key.position.set(260, 420, 220);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left:-320, right:320, top:320, bottom:-320, near:50, far:1200 });
+key.shadow.bias = -0.0004;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xd4af37, 0.7);
+rim.position.set(-300, 160, -260);
+scene.add(rim);
+
+const floor = new THREE.Mesh(new THREE.CircleGeometry(900, 64), new THREE.MeshStandardMaterial({ color:0x15100c, roughness:0.95 }));
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -F.H / 2 - 0.5;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// ---------- texturas ----------
+function woodTexture(base, dark, light, rings = 70, w = 512, h = 512) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < rings; i++) {
+    const y = Math.random() * h, amp = 2 + Math.random() * 6, f = 0.004 + Math.random() * 0.01;
+    g.strokeStyle = Math.random() < 0.6 ? dark : light;
+    g.globalAlpha = 0.12 + Math.random() * 0.22;
+    g.lineWidth = 0.6 + Math.random() * 2.2;
+    g.beginPath();
+    for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x * f + i) * amp);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+function labelTexture(text, bg, fg, size = 256) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const g = cv.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, size, size);
+  g.fillStyle = fg; g.font = `700 ${size * 0.42}px Montserrat, Arial, sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, size / 2, size / 2 + 4);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function logoTexture(size = 512) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const g = cv.getContext('2d'); const c = size / 2;
+  g.clearRect(0, 0, size, size);
+  g.strokeStyle = '#d4af37'; g.lineWidth = size * 0.035;
+  g.beginPath(); g.arc(c, c, size * 0.44, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = size * 0.01; g.beginPath(); g.arc(c, c, size * 0.38, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#e8c766'; g.font = `700 ${size * 0.36}px Cinzel, Georgia, serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('M', c, c + size * 0.02);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+const fundaMat = new THREE.MeshStandardMaterial({ map:woodTexture('#3b2416', '#1d1009', '#5a3a22'), roughness:0.55, metalness:0.05, transparent:true, opacity:1 });
+const cedroMat = new THREE.MeshStandardMaterial({ map:woodTexture('#d9b98a', '#a8835a', '#f0d9b4', 90), roughness:0.7 });
+const cedroDark = new THREE.MeshStandardMaterial({ map:woodTexture('#c49e6c', '#8e6a42', '#e0c49a', 90), roughness:0.72 });
+const tacoMat = new THREE.MeshStandardMaterial({ map:woodTexture('#4a2c17', '#24140a', '#6b4324'), roughness:0.5 });
+const brassMat = new THREE.MeshStandardMaterial({ color:0xd9b25a, metalness:1, roughness:0.22, emissive:0x6a4a00, emissiveIntensity:1.0 });
+const springMat = new THREE.MeshStandardMaterial({ color:0xc9a227, metalness:0.9, roughness:0.35 });
+const strapMat = new THREE.MeshStandardMaterial({ color:0x24150d, roughness:0.8 });
+const cigarMat = new THREE.MeshStandardMaterial({ map:woodTexture('#6b4527', '#3d2412', '#86593a', 120), roughness:0.85 });
+const bandMat = new THREE.MeshStandardMaterial({ color:0xb8912e, metalness:0.7, roughness:0.35 });
+const feltMat = new THREE.MeshStandardMaterial({ color:0x1f3326, roughness:1 });
+
+function box(sx, sy, sz, mat, x, y, z, parent, cast = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+  m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+// caja definida por sus límites [x0,x1] [y0,y1] [z0,z1]
+function slab(x0, x1, y0, y1, z0, z1, mat, parent) {
+  return box(x1 - x0, y1 - y0, z1 - z0, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, parent);
+}
+
+// ---------- funda (5 caras, abierta en el canto de extracción +X) ----------
+const funda = new THREE.Group(); scene.add(funda);
+const hx = F.L / 2, hy = F.H / 2, hz = F.W / 2, w = F.wall;
+const fundaParts = [
+  slab(-hx, -hx + w, -hy, hy, -hz, hz, fundaMat, funda),          // fondo cerrado
+  slab(-hx, hx, hy - w, hy, -hz, hz, fundaMat, funda),            // listón / pared de arriba (fija)
+  slab(-hx, hx, -hy, -hy + w, -hz, hz, fundaMat, funda),          // piso
+  slab(-hx, hx, -hy + w, hy - w, hz - w, hz, fundaMat, funda),    // lado izq. (+Z)
+  slab(-hx, hx, -hy + w, hy - w, -hz, -hz + w, fundaMat, funda),  // lado der. (−Z)
+];
+// fieltro en el piso
+slab(-hx + w, hx, -hy + w, -hy + w + 0.6, -hz + w, hz - w, feltMat, funda).castShadow = false;
+// ceñidores fijos 12 × 2,5 a 22 mm de cada canto corto
+for (const cx of [-hx + 22 + 6, hx - 22 - 6]) {
+  slab(cx - 6, cx + 6, hy, hy + 2.5, -hz - 2.5, hz + 2.5, strapMat, funda);
+  slab(cx - 6, cx + 6, -hy - 2.5, -hy, -hz - 2.5, hz + 2.5, strapMat, funda);
+  slab(cx - 6, cx + 6, -hy, hy, hz, hz + 2.5, strapMat, funda);
+  slab(cx - 6, cx + 6, -hy, hy, -hz - 2.5, -hz, strapMat, funda);
+}
+
+// ---------- cajetín (se desliza en X) ----------
+const drawer = new THREE.Group(); scene.add(drawer);
+const cy0 = -hy + w + 1;                       // apoya sobre el fieltro
+const NOTCH_Z = 56, NOTCH_Y = 19;              // rebaje inferior por donde pasan los tacos
+const cx0 = FRONT - C.L, cx1 = FRONT;          // frente del cajetín al ras del canto
+const cz = C.W / 2, t = C.t;
+slab(cx0, cx1, cy0, cy0 + t, -NOTCH_Z, NOTCH_Z, cedroMat, drawer);                         // piso
+for (const s of [1, -1]) {
+  const zA = s * NOTCH_Z, zB = s * (NOTCH_Z - t);
+  slab(cx0, cx1, cy0, cy0 + NOTCH_Y + t, Math.min(zA, zB), Math.max(zA, zB), cedroDark, drawer);   // pared del rebaje
+  const zC = s * NOTCH_Z, zD = s * cz;
+  slab(cx0, cx1, cy0 + NOTCH_Y, cy0 + NOTCH_Y + t, Math.min(zC, zD), Math.max(zC, zD), cedroMat, drawer); // repisa
+  const zE = s * (cz - t), zF = s * cz;
+  slab(cx0, cx1, cy0 + NOTCH_Y, cy0 + C.H, Math.min(zE, zF), Math.max(zE, zF), cedroMat, drawer);       // costado
+  // agujero O3,2 donde engancha el pasador (marca oscura)
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(1.7, 24), new THREE.MeshBasicMaterial({ color:0x1a0e06 }));
+  hole.position.set(FRONT - 8, cy0 + 9, s * (NOTCH_Z + 0.05)); hole.rotation.y = s > 0 ? 0 : Math.PI;
+  drawer.add(hole);
+}
+slab(cx0, cx0 + t, cy0, cy0 + C.H, -cz, cz, cedroMat, drawer);                             // trasera
+// frente: panel superior completo + panel inferior entre los rebajes
+const front = slab(cx1 - t, cx1, cy0 + NOTCH_Y, cy0 + C.H - 12, -cz, cz, cedroDark, drawer);
+slab(cx1 - t, cx1, cy0, cy0 + NOTCH_Y, -NOTCH_Z, NOTCH_Z, cedroDark, drawer);
+// logo 42 × 42 en el frente
+const logo = new THREE.Mesh(new THREE.PlaneGeometry(42, 42), new THREE.MeshStandardMaterial({ map:logoTexture(), transparent:true, metalness:0.6, roughness:0.35 }));
+logo.position.set(cx1 + 0.3, cy0 + 26, 0); logo.rotation.y = Math.PI / 2;
+drawer.add(logo);
+// tirador
+const pull = new THREE.Mesh(new THREE.TorusGeometry(7, 1.1, 12, 32, Math.PI), new THREE.MeshStandardMaterial({ color:0xd9b25a, metalness:1, roughness:0.25 }));
+pull.position.set(cx1 + 1, cy0 + C.H - 16, 0); pull.rotation.set(0, Math.PI / 2, Math.PI);
+drawer.add(pull);
+// 12 Toro, 2 pisos: arriba 6, abajo 6 (abajo más angosto, se ve parcialmente)
+const cigarGeo = new THREE.CylinderGeometry(11.2, 11.2, C.L - 16, 28); cigarGeo.rotateZ(Math.PI / 2);
+const capGeo = new THREE.SphereGeometry(11.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2); capGeo.rotateZ(-Math.PI / 2);
+const bandGeo = new THREE.CylinderGeometry(11.5, 11.5, 14, 28, 1, true); bandGeo.rotateZ(Math.PI / 2);
+function cigar(z, y) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(cigarGeo, cigarMat); body.castShadow = true; g.add(body);
+  const cap = new THREE.Mesh(capGeo, cigarMat); cap.position.x = (C.L - 16) / 2; g.add(cap);
+  const band = new THREE.Mesh(bandGeo, bandMat); band.position.x = (C.L - 16) / 2 - 22; g.add(band);
+  g.position.set((cx0 + cx1) / 2 - 4, y, z); drawer.add(g);
+}
+const pitch = 23.6;
+for (let i = 0; i < 6; i++) cigar((i - 2.5) * pitch, cy0 + 38);
+for (let i = 0; i < 4; i++) cigar((i - 1.5) * pitch, cy0 + t + 11.2);
+
+// ---------- herraje: tacos, pasadores, resortes ----------
+function makeLock(side, num) {                  // side +1 = izquierda (taco 10), −1 = derecha (taco 20)
+  const g = new THREE.Group(); funda.add(g);
+  const zIn = side * (hz - w), zOut = side * (hz - w - TACO.z);
+  const tz = (zIn + zOut) / 2;
+  const ty = -hy + w + TACO.y / 2 + 0.5;
+  // bolsillo oscuro en la funda
+  slab(FRONT - TACO.x - 10, FRONT - TACO.x - 9, -hy + w, -hy + w + TACO.y + 1.2, Math.min(zIn, zOut) - 0.3, Math.max(zIn, zOut) + 0.3,
+       new THREE.MeshStandardMaterial({ color:0x120a05, roughness:1 }), g).castShadow = false;
+  // taco (se mueve hacia adentro)
+  const taco = new THREE.Group(); g.add(taco);
+  box(TACO.x, TACO.y, TACO.z, tacoMat, FRONT - TACO.x / 2, ty, tz, taco);
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map:labelTexture(String(num), '#4a2c17', '#f2e2b8') }));
+  lbl.position.set(FRONT + 0.15, ty, tz); lbl.rotation.y = Math.PI / 2; taco.add(lbl);
+  taco.userData.num = num;
+  taco.traverse(o => { o.userData.num = num; });
+  // resorte detrás del taco
+  // hélice a lo largo de X: se comprime cuando el taco entra
+  class Helix extends THREE.Curve {
+    getPoint(u, target = new THREE.Vector3()) { const a = u * Math.PI * 2 * 6; return target.set(-u * 8, Math.cos(a) * 3, Math.sin(a) * 3); }
+  }
+  const coil = new THREE.Mesh(new THREE.TubeGeometry(new Helix(), 160, 0.45, 8, false), springMat);
+  const spring = new THREE.Group(); spring.add(coil);
+  spring.position.set(FRONT - TACO.x, ty, tz);
+  g.add(spring);
+  // pasador O3 × 12 en Z, entra 4,5 mm en el cajetín
+  const pinGeo = new THREE.CylinderGeometry(PIN.r, PIN.r, PIN.len, 20); pinGeo.rotateX(Math.PI / 2);
+  const pin = new THREE.Mesh(pinGeo, brassMat); pin.castShadow = true;
+  const engagedZ = side * (NOTCH_Z - PIN.hook + PIN.len / 2);
+  pin.position.set(FRONT - 8, cy0 + 9, engagedZ);
+  g.add(pin);
+  return { taco, spring, pin, engagedZ, side, num };
+}
+const locks = { 10: makeLock(1, 10), 20: makeLock(-1, 20) };
+
+// ---------- estado ----------
+const state = { pressed:{ 10:false, 20:false }, press:{ 10:0, 20:0 }, pin:{ 10:0, 20:0 }, open:0, bump:0 };
+const statusEl = document.getElementById('status');
+const btn = { 10:document.getElementById('btn10'), 20:document.getElementById('btn20') };
+
+function setPressed(n, v) {
+  const wasBoth = state.pressed[10] && state.pressed[20];
+  state.pressed[n] = v;
+  btn[n].setAttribute('aria-pressed', v);
+  const both = state.pressed[10] && state.pressed[20];
+  if (v && !both) state.bump = 1;     // intento: el otro pasador lo frena
+  updateStatus();
+}
+function updateStatus() {
+  const a = state.pressed[10], b = state.pressed[20];
+  let s;
+  if (a && b) s = state.open > 0.98 ? 'Abierto. El cajetín salió por el canto de extracción.' : 'Los dos pasadores libres: el cajetín sale…';
+  else if (a) s = 'Solo el taco 10: el pasador 20 sigue dentro. No abre.';
+  else if (b) s = 'Solo el taco 20: el pasador 10 sigue dentro. No abre.';
+  else s = state.open > 0.02 ? 'El cajetín entra… los pasadores vuelven a trabar.' : 'Cerrado. Los dos pasadores trabados.';
+  if (statusEl.textContent !== s) statusEl.textContent = s;
+}
+btn[10].addEventListener('click', () => setPressed(10, !state.pressed[10]));
+btn[20].addEventListener('click', () => setPressed(20, !state.pressed[20]));
+document.getElementById('both').addEventListener('click', () => { setPressed(10, true); setPressed(20, true); });
+document.getElementById('reset').addEventListener('click', () => { setPressed(10, false); setPressed(20, false); });
+
+let xray = true;
+const xrayBtn = document.getElementById('xray');
+function applyXray() {
+  fundaMat.opacity = xray ? 0.32 : 1;
+  fundaMat.depthWrite = !xray;
+  fundaParts.forEach(m => m.castShadow = !xray);
+  // en rayos X el herraje (pasadores y resortes) se dibuja por encima de la madera
+  for (const m of [brassMat, springMat]) { m.depthTest = !xray; m.needsUpdate = true; }
+  for (const n of [10, 20]) { locks[n].pin.renderOrder = xray ? 10 : 0; locks[n].spring.children[0].renderOrder = xray ? 10 : 0; }
+  xrayBtn.setAttribute('aria-pressed', xray);
+}
+xrayBtn.addEventListener('click', () => { xray = !xray; applyXray(); });
+applyXray();
+
+// vistas: perspectiva → frente → detalle del seguro
+let flyTo = null, viewIdx = 0;
+const VIEWS = [
+  { name:'Vista en perspectiva', pos:HOME.clone(), target:new THREE.Vector3(40, -6, 0) },
+  { name:'Vista del frente', pos:new THREE.Vector3(560, 40, 0), target:new THREE.Vector3(60, -8, 0) },
+  { name:'Detalle del seguro', pos:new THREE.Vector3(185, 40, 25), target:new THREE.Vector3(80, -15, 50) },
+];
+const viewBtn = document.getElementById('view');
+viewBtn.addEventListener('click', () => {
+  viewIdx = (viewIdx + 1) % VIEWS.length;
+  const v = VIEWS[viewIdx];
+  flyTo = { pos:v.pos.clone(), target:v.target.clone() };
+  viewBtn.textContent = VIEWS[(viewIdx + 1) % VIEWS.length].name;
+});
+
+// tocar los tacos en 3D
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let downAt = null;
+canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects([locks[10].taco, locks[20].taco], true)[0];
+  if (hit && hit.object.userData.num) setPressed(hit.object.userData.num, !state.pressed[hit.object.userData.num]);
+});
+canvas.addEventListener('pointermove', e => {
+  ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  canvas.style.cursor = ray.intersectObjects([locks[10].taco, locks[20].taco], true).length ? 'pointer' : 'grab';
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- animación ----------
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const approach = (v, target, rate, dt) => v + (target - v) * (1 - Math.exp(-rate * dt));
+const ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const k = reduce ? 1e3 : 1;
+  const drawerOut = state.open > 0.003;
+
+  for (const n of [10, 20]) {
+    state.press[n] = approach(state.press[n], state.pressed[n] ? 1 : 0, 14 * k, dt);
+    // el pasador solo vuelve a trabar cuando el cajetín está dentro
+    const pinTarget = state.pressed[n] || drawerOut ? 1 : 0;
+    state.pin[n] = approach(state.pin[n], pinTarget, 9 * k, dt);
+  }
+  const free = state.pressed[10] && state.pressed[20] && state.pin[10] > 0.97 && state.pin[20] > 0.97;
+  const openTarget = free ? 1 : 0;
+  const speed = 0.55 * (reduce ? 50 : 1);
+  state.open = openTarget > state.open ? Math.min(1, state.open + speed * dt) : Math.max(0, state.open - speed * 1.2 * dt);
+  state.bump = Math.max(0, state.bump - dt * 1.8);
+
+  for (const n of [10, 20]) {
+    const L = locks[n], p = state.press[n];
+    L.taco.position.x = -PRESS_SHOW * p;
+    L.spring.position.x = FRONT - TACO.x - PRESS_SHOW * p;   // el resorte empuja el taco de vuelta
+    L.spring.scale.x = (8 - PRESS_SHOW * p) / 8;
+    L.pin.position.z = L.engagedZ + L.side * (PIN.hook + 1) * state.pin[n];
+  }
+  const blocked = state.bump > 0 ? Math.sin((1 - state.bump) * Math.PI * 3) * 1.4 * state.bump : 0;
+  drawer.position.x = ease(state.open) * OPEN_TRAVEL + Math.max(0, blocked);
+
+  if (flyTo) {
+    camera.position.lerp(flyTo.pos, 1 - Math.exp(-5 * dt));
+    controls.target.lerp(flyTo.target, 1 - Math.exp(-5 * dt));
+    if (camera.position.distanceTo(flyTo.pos) < 1) flyTo = null;
+  }
+  updateStatus();
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__seguro = { state, setPressed };
+} catch (e) {
+  console.error(e);
+  document.getElementById('err').style.display = 'grid';
+}
+</script>
+</body>
+</html>
